@@ -1622,22 +1622,6 @@ head(PersonalityData[, c("A1", "A1_r", "A2", "agree_mean")])
 ## 5     2     5     3        4  
 ## 6     6     1     6        3.5
 </code></pre><div class="r-ex" data-ex="w2-reverse" data-week="w2"></div></section>
-<section class="slide"><h3>Compiling a Report From Your Script</h3>
-<p>You can turn an R script into a document (HTML, PDF or Word) that shows your code together with its output. This is a quick way to hand in or share your work without copying output by hand.</p>
-<ul>
-<li>Mac: Cmd + Shift + K</li>
-<li>Windows: Ctrl + Shift + K</li>
-<li>Or: <em>File &gt; Compile Report...</em>, choose the format, and click <em>Compile</em></li>
-</ul>
-<p>RStudio runs the whole script from top to bottom in a fresh session, so the report will fail if your script depends on something that only exists in your Environment (for example, a package you loaded by hand in the console, or an object you created and then deleted the code for). That makes compiling a good check that your script is complete and reproducible.</p>
-<p>Lines that start with <code>#'</code> (a "roxygen" comment) are turned into regular text in the report, so you can write explanations between your code:</p>
-<pre><code>#' # Week 2 Practice
-#' This report cleans the personality data and creates age groups.
-
-library(tidyverse)
-PersonalityData &lt;- read_csv(here::here("Data", "personality.csv"))
-</code></pre>
-<p>For more control over how the document looks, use R Markdown (Week 6).</p></section>
           </div>
           <div role="tabpanel" class="tab-pane" id="shiny-tab-w3" aria-hidden="true" tabindex="-1" data-label="Week 3">
 <section class="slide current"><h2>Week 3: Factors and Missing Data</h2>
@@ -3710,7 +3694,7 @@ MyData &lt;- read_csv(here("Data", "personality.csv"))
 <h4>Inline code</h4>
 <p>You can put R results inside a sentence by wrapping code in single backticks that start with r. For example, writing <code>The mean was `r round(mean(mtcars$mpg), 2)` mpg.</code> knits to "The mean was 20.09 mpg." This means numbers in your write-up never go out of date.</p>
 <h4>Knitting</h4>
-<p>Click the <em>Knit</em> button (or Ctrl/Cmd + Shift + K). Like compiling a report, knitting runs the document in a fresh R session, so every package and dataset you use has to be loaded <em>inside</em> the document, and file paths should use <code>here()</code> (or be relative to the project).</p>
+<p>Click the <em>Knit</em> button (or Ctrl/Cmd + Shift + K). Knitting runs the document in a fresh R session, so every package and dataset you use has to be loaded <em>inside</em> the document, and file paths should use <code>here()</code> (or be relative to the project).</p>
 <p>A complete example of an R Markdown document is linked below.</p></section>
 <section class="slide"><pre><code class="r">#The R Markdown file is located here: https://rpubs.com/naomimg/markdownintro
 </code></pre>
