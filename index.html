@@ -274,6 +274,31 @@ pre code.hljs{padding:0;background:transparent}
 .r-ex-pop .foot { padding: 10px 16px 14px; text-align: right; }
 @keyframes popIn { from { transform: scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .r-ex-pop { animation: none; } }
+/* ---- site search ---- */
+.main-header .navbar-custom-menu { float: right; }
+.site-search { position: relative; margin: 8px 14px 0 0; }
+.site-search-icon { position: absolute; left: 10px; top: 7px; font-size: 13px; opacity: .65; pointer-events: none; }
+.site-search input { width: 340px; height: 34px; border: none; border-radius: 17px; padding: 0 14px 0 32px;
+                     background: rgba(255,255,255,.92); color: #222; font-size: 14px; outline: none; box-shadow: inset 0 1px 2px rgba(0,0,0,.12); }
+.site-search input:focus { background: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.45); }
+.site-search-results { position: absolute; right: 0; top: 42px; width: 520px; max-height: 70vh; overflow-y: auto; background: #fff;
+                       border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.25); z-index: 2000; padding: 6px 0; }
+.site-search-item { padding: 9px 14px; cursor: pointer; border-left: 3px solid transparent; }
+.site-search-item:hover, .site-search-item.active { background: #f0f6fb; border-left-color: #3c8dbc; }
+.site-search-item .where { font-size: 11.5px; color: #3c8dbc; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.site-search-item .title { font-size: 14.5px; font-weight: 600; color: #222; margin: 1px 0 2px; }
+.site-search-item .snip { font-size: 12.5px; color: #555; line-height: 1.4; }
+.site-search-item mark, mark.search-hit { background: #ffe58a; color: inherit; padding: 0 1px; border-radius: 2px; }
+mark.search-hit { box-shadow: 0 0 0 3px #ffe58a; transition: background 1.2s, box-shadow 1.2s; }
+mark.search-hit.fade { background: transparent; box-shadow: 0 0 0 3px transparent; }
+.site-search-empty { padding: 12px 14px; font-size: 13.5px; color: #555; }
+@media (max-width: 991px) { .site-search input { width: 240px; } .site-search-results { width: 440px; } }
+@media (max-width: 767px) {
+  .main-header .navbar-custom-menu { float: right; }
+  .site-search { margin: 8px 8px 0 0; }
+  .site-search input { width: 170px; font-size: 13px; }
+  .site-search-results { position: fixed; left: 8px; right: 8px; top: 104px; width: auto; }
+}
 </style>
 </head>
 <body class="skin-blue">
@@ -5238,6 +5263,15 @@ function _init(){"use strict";$.AdminLTE.layout={activate:function(){var a=this;
   if (window.jQuery) {
     jQuery(document).on('shown.bs.tab', 'a[data-toggle="tab"]', function () { render(true); });
   }
+  // let other scripts (e.g., search) jump to a slide
+  window.slideNav = {
+    go: function (paneId, idx) {
+      var p = document.getElementById(paneId);
+      if (!p) return;
+      pos[p.id] = idx;
+      if (activePane() === p) render(true); else goToPane(p, idx);
+    }
+  };
   render(false);
 })();
 </script>
@@ -5423,6 +5457,165 @@ function _init(){"use strict";$.AdminLTE.layout={activate:function(){var a=this;
     var wk = box.getAttribute('data-week');
     counters[wk] = (counters[wk] || 0) + 1;
     if (ex.kind === 'code') buildCode(box, ex, counters[wk]); else buildPredict(box, ex, counters[wk]);
+  });
+})();
+</script>
+<script>
+(function () {
+  var nav = document.querySelector('.main-header .navbar-custom-menu');
+  if (!nav || !window.slideNav) return;
+
+  // ---- UI
+  var wrap = document.createElement('div');
+  wrap.className = 'site-search';
+  wrap.innerHTML =
+    '<label class="sr-only" for="siteSearch">Search the slides</label>' +
+    '<span class="site-search-icon" aria-hidden="true">&#128269;</span>' +
+    '<input id="siteSearch" type="search" autocomplete="off" spellcheck="false" placeholder="Search functions or topics, e.g. filter()" ' +
+    'role="combobox" aria-expanded="false" aria-controls="siteSearchResults" aria-autocomplete="list">' +
+    '<div id="siteSearchResults" class="site-search-results" role="listbox" hidden></div>';
+  nav.insertBefore(wrap, nav.firstChild);
+  var input = wrap.querySelector('input'), box = wrap.querySelector('.site-search-results');
+
+  // ---- index every slide once
+  function clean(s) { return s.replace(/\s+/g, ' ').trim(); }
+  var index = [];
+  document.querySelectorAll('.tab-content > .tab-pane').forEach(function (pane) {
+    var label = pane.getAttribute('data-label') || '';
+    var link = document.querySelector('.sidebar-menu a[href="#' + pane.id + '"] span');
+    var weekName = link ? link.textContent : label;
+    pane.querySelectorAll(':scope > .slide').forEach(function (slide, i) {
+      var heads = Array.prototype.map.call(slide.querySelectorAll('h2, h3, h4'), function (h) { return clean(h.textContent); });
+      var code = Array.prototype.map.call(slide.querySelectorAll('pre code, .r-ex-task code, .r-ex-task'), function (c) { return c.textContent; }).join('\n');
+      var text = clean(slide.textContent);
+      index.push({ pane: pane.id, idx: i, week: weekName, title: heads.filter(function (h) { return !/^Week \d+:|^Extra \d+:/.test(h); })[0] || heads[0] || '',
+                   heads: heads.join(' · ').toLowerCase(), code: code.toLowerCase(), text: text, lower: text.toLowerCase(), total: pane.querySelectorAll(':scope > .slide').length });
+    });
+  });
+
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function count(hay, needle) { var n = 0, i = 0; while ((i = hay.indexOf(needle, i)) !== -1) { n++; i += needle.length; } return n; }
+  function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  // count whole-word matches (so "here" doesn't match "where")
+  function countWord(hay, q, suffix) {
+    var re = new RegExp('(^|[^a-z0-9._])' + escRe(q) + (suffix ? escRe(suffix) : '(?![a-z0-9_])'), 'g');
+    var m = hay.match(re); return m ? m.length : 0;
+  }
+
+  function search(raw) {
+    var q = raw.toLowerCase().trim().replace(/\(\)?$/, '').replace(/^\?/, '');
+    if (q.length < 2) return [];
+    var isWord = /^[a-z0-9._]+$/i.test(q);
+    var words = q.split(/\s+/);
+    var out = [];
+    index.forEach(function (e) {
+      var score = 0;
+      if (e.heads.indexOf(q) !== -1) score += 12;
+      if (isWord) {
+        var calls = countWord(e.code, q, '(');              // the function is used in code on this slide
+        score += Math.min(calls, 6) * 3;
+        if (calls === 0) score += Math.min(countWord(e.code, q), 4);
+      }
+      var inText = isWord ? countWord(e.lower, q) : count(e.lower, q);
+      score += Math.min(inText, 8);
+      if (!inText && words.length > 1 && words.every(function (w) { return e.lower.indexOf(w) !== -1; })) score += 2;
+      if (score > 0) out.push({ e: e, score: score });
+    });
+    out.sort(function (a, b) { return b.score - a.score || a.e.pane.localeCompare(b.e.pane, undefined, { numeric: true }) || a.e.idx - b.e.idx; });
+    return out.slice(0, 12);
+  }
+
+  function snippet(e, q) {
+    var t = e.text, lt = e.lower;
+    var i = lt.indexOf(q + '(');
+    if (i === -1) i = lt.indexOf(q);
+    if (i === -1) return esc(t.slice(0, 110)) + (t.length > 110 ? '…' : '');
+    var s = Math.max(0, i - 45), end = Math.min(t.length, i + q.length + 70);
+    var piece = t.slice(s, end);
+    var re = new RegExp(escRe(q), 'ig');
+    return (s > 0 ? '…' : '') + esc(piece).replace(new RegExp(escRe(esc(q)), 'ig'), function (m) { return '<mark>' + m + '</mark>'; }) + (end < t.length ? '…' : '');
+  }
+
+  var results = [], active = -1, lastQ = '';
+  function show(raw) {
+    lastQ = raw.toLowerCase().trim().replace(/\(\)?$/, '').replace(/^\?/, '');
+    results = search(raw);
+    active = -1;
+    if (!raw.trim() || lastQ.length < 2) { close(); return; }
+    if (!results.length) {
+      box.innerHTML = '<div class="site-search-empty">No slides mention <strong>' + esc(raw.trim()) + '</strong>. Try a shorter word or the function name without brackets.</div>';
+    } else {
+      box.innerHTML = results.map(function (r, k) {
+        return '<div class="site-search-item" role="option" id="ssr' + k + '" data-k="' + k + '">' +
+          '<div class="where">' + esc(r.e.week) + ' &middot; Slide ' + (r.e.idx + 1) + ' of ' + r.e.total + '</div>' +
+          '<div class="title">' + esc(r.e.title) + '</div>' +
+          '<div class="snip">' + snippet(r.e, lastQ) + '</div></div>';
+      }).join('');
+    }
+    box.hidden = false; input.setAttribute('aria-expanded', 'true');
+  }
+  function close() { box.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
+  function setActive(k) {
+    var items = box.querySelectorAll('.site-search-item');
+    items.forEach(function (it, i) { it.classList.toggle('active', i === k); });
+    active = k;
+    if (items[k]) { input.setAttribute('aria-activedescendant', items[k].id); items[k].scrollIntoView({ block: 'nearest' }); }
+  }
+
+  // highlight the first match on the slide we jump to
+  function highlight(slide, q) {
+    document.querySelectorAll('mark.search-hit').forEach(function (m) { m.replaceWith(document.createTextNode(m.textContent)); });
+    if (!q) return;
+    var walker = document.createTreeWalker(slide, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        if (!n.nodeValue || n.nodeValue.toLowerCase().indexOf(q) === -1) return NodeFilter.FILTER_SKIP;
+        if (n.parentElement.closest('textarea, button, .r-ex-pop-backdrop')) return NodeFilter.FILTER_SKIP;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    var nodes = [], n;
+    while ((n = walker.nextNode())) nodes.push(n);
+    if (!nodes.length) return;
+    var best = nodes.filter(function (x) { return x.nodeValue.toLowerCase().indexOf(q + '(') !== -1; })[0] ||
+               nodes.filter(function (x) { return x.parentElement.closest('pre, code'); })[0] || nodes[0];
+    var i = best.nodeValue.toLowerCase().indexOf(q);
+    var range = document.createRange();
+    range.setStart(best, i); range.setEnd(best, i + q.length);
+    var mark = document.createElement('mark'); mark.className = 'search-hit';
+    range.surroundContents(mark);
+    setTimeout(function () { mark.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
+    setTimeout(function () { mark.classList.add('fade'); }, 2500);
+    setTimeout(function () { if (mark.parentNode) mark.replaceWith(document.createTextNode(mark.textContent)); }, 4000);
+  }
+
+  function open(k) {
+    var r = results[k]; if (!r) return;
+    close(); input.blur();
+    window.slideNav.go(r.e.pane, r.e.idx);
+    var slide = document.getElementById(r.e.pane).querySelectorAll(':scope > .slide')[r.e.idx];
+    highlight(slide, lastQ);
+  }
+
+  input.addEventListener('input', function () { show(input.value); });
+  input.addEventListener('focus', function () { if (input.value.trim()) show(input.value); });
+  input.addEventListener('keydown', function (e) {
+    var n = results.length;
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (box.hidden) show(input.value); else if (n) setActive((active + 1) % n); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); if (n) setActive((active - 1 + n) % n); }
+    else if (e.key === 'Enter') { e.preventDefault(); open(active >= 0 ? active : 0); }
+    else if (e.key === 'Escape') { close(); input.blur(); }
+  });
+  box.addEventListener('mousedown', function (e) {
+    var it = e.target.closest('.site-search-item'); if (!it) return;
+    e.preventDefault(); open(+it.getAttribute('data-k'));
+  });
+  document.addEventListener('click', function (e) { if (!wrap.contains(e.target)) close(); });
+  // "/" jumps to the search box (like many documentation sites)
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    var t = e.target.tagName;
+    if (t === 'INPUT' || t === 'TEXTAREA' || e.target.isContentEditable) return;
+    e.preventDefault(); input.focus(); input.select();
   });
 })();
 </script>
